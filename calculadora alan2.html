@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calculadora Nutricional Deportiva</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background-color: #f4f4f4; padding: 20px; }
+        
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background-color: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+        }
+
+        h1 { text-align: center; color: #333; }
+        h2 { color: #0078D4; border-bottom: 2px solid #eee; padding-bottom: 10px; margin-top: 30px; }
+        
+        .form-group { margin-bottom: 15px; }
+        label { display: block; margin-bottom: 5px; font-weight: 500; }
+        
+        /* Inputs y Selects */
+        input, select { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 5px; box-sizing: border-box; }
+        
+        /* Grid flexible para inputs */
+        .grid-inputs { 
+            display: grid; 
+            grid-template-columns: 1fr 1fr; 
+            gap: 15px; 
+            margin-bottom: 15px;
+        }
+
+        button {
+            width: 100%; padding: 15px; background-color: #0078D4; color: white;
+            border: none; border-radius: 5px; font-size: 16px; cursor: pointer; margin-top: 10px;
+        }
+        button:hover { background-color: #005a9e; }
+
+        .hidden { display: none; }
+
+        /* TABLA DE RESULTADOS */
+        .macro-table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        .macro-table th, .macro-table td { border: 1px solid #ddd; padding: 10px; text-align: center; }
+        .macro-table th { background-color: #f9f9f9; }
+        
+        /* Centrar números en la tabla */
+        .macro-table input { text-align: center; }
+
+        #result-s1 { text-align: center; background: #eeffee; padding: 20px; border-radius: 8px; margin-top: 20px; }
+        .result-value { font-size: 2em; font-weight: bold; color: #0078D4; }
+
+        /* Colores de balance */
+        .diff-positive { color: #27ae60; font-weight: bold; }
+        .diff-negative { color: #c0392b; font-weight: bold; }
+        .diff-neutral { color: #7f8c8d; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Calculadora Nutricional Deportiva</h1>
+
+    <div class="section-1">
+        <h2>1. Configuración y Datos</h2>
+        
+        <div class="form-group" style="background-color: #f0f8ff; padding: 15px; border-radius: 8px; margin-bottom: 20px;">
+            <label style="font-weight: bold; color: #2c3e50;">Selecciona la Fórmula Predictiva:</label>
+            <select id="formula" onchange="actualizarCampos()">
+                <option value="mifflin">Mifflin-St Jeor (Población General)</option>
+                <option value="harris">Harris-Benedict (Clásica)</option>
+                <option value="cunningham">Cunningham (Atletas - Requiere Grasa)</option>
+                <option value="mcardle">Katch-McArdle (Atletas - Requiere Grasa)</option>
+            </select>
+        </div>
+
+        <div class="grid-inputs">
+            <div class="form-group">
+                <label>Peso Total (kg)</label>
+                <input type="number" id="peso" placeholder="Ej. 75.5" min="0" step="0.1" oninput="validarPositivo(this)">
+            </div>
+
+            <div class="form-group" id="div-sexo">
+                <label>Sexo</label>
+                <select id="sexo">
+                    <option value="hombre">Hombre</option>
+                    <option value="mujer">Mujer</option>
+                </select>
+            </div>
+            
+            <div class="form-group" id="div-edad">
+                <label>Edad (años)</label>
+                <input type="number" id="edad" placeholder="Ej. 30" min="0" step="1" oninput="validarPositivo(this)">
+            </div>
+
+            <div class="form-group" id="div-altura">
+                <label>Altura (cm)</label>
+                <input type="number" id="altura" placeholder="Ej. 180" min="0" step="0.1" oninput="validarPositivo(this)">
+            </div>
+
+            <div class="form-group" id="div-grasa" style="display: none;">
+                <label>% Grasa Corporal</label>
+                <input type="number" id="grasa" placeholder="Ej. 12.5" min="0" step="0.1" oninput="validarPositivo(this)">
+                <small style="color: #666; font-size: 0.85em;">Fundamental para Masa Magra</small>
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label>Factor de Actividad</label>
+            <select id="actividad">
+                <option value="1.2">Sedentario (1.2)</option>
+                <option value="1.375">Ligero (1.375)</option>
+                <option value="1.55">Moderado (1.55)</option>
+                <option value="1.725">Intenso (1.725)</option>
+                <option value="1.9">Muy Intenso (1.9)</option>
+            </select>
+        </div>
+
+        <button onclick="calcularTMB()">Calcular TMB y GET</button>
+        
+        <div id="result-s1" class="hidden">
+            <p>Tasa Metabólica Basal (TMB): <span id="tmb-val" style="font-weight:bold">0</span> kcal</p>
+            <p style="margin-top:10px; font-size:14px; color:#605E5C;">Gasto Energético Total (GET):</p>
+            <div class="result-value"><span id="get-val">0</span> kcal</div>
+        </div>
+    </div>
+
+    <div id="section-2" class="hidden">
+        <h2>2. Distribución de Macros (g/kg)</h2>
+        
+        <div class="form-group">
+            <label>Objetivo Calórico (Editable)</label>
+            <input type="number" id="goal-calories" min="0" step="1" oninput="validarPositivo(this); calcularMacros()">
+        </div>
+
+        <table class="macro-table">
+            <thead>
+                <tr>
+                    <th>Macronutriente</th>
+                    <th>g / kg Peso</th>
+                    <th>Gramos</th>
+                    <th>Calorías</th>
+                    <th>% Adecuación</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>Proteínas</td>
+                    <td><input type="number" id="prot-g-kg" step="0.1" min="0" value="2.0" oninput="validarPositivo(this); calcularMacros()"></td>
+                    <td id="prot-total">0 g</td>
+                    <td id="prot-cals">0</td>
+                    <td id="prot-pct">0%</td>
+                </tr>
+                <tr>
+                    <td>Grasas</td>
+                    <td><input type="number" id="fat-g-kg" step="0.1" min="0" value="1.0" oninput="validarPositivo(this); calcularMacros()"></td>
+                    <td id="fat-total">0 g</td>
+                    <td id="fat-cals">0</td>
+                    <td id="fat-pct">0%</td>
+                </tr>
+                <tr>
+                    <td>Carbohidratos</td>
+                    <td><input type="number" id="carb-g-kg" step="0.1" min="0" value="3.0" oninput="validarPositivo(this); calcularMacros()"></td>
+                    <td id="carb-total">0 g</td>
+                    <td id="carb-cals">0</td>
+                    <td id="carb-pct">0%</td>
+                </tr>
+                <tr style="font-weight:bold; background-color:#f0f0f0;">
+                    <td colspan="3">Total Calculado</td>
+                    <td id="total-sum-cals">0</td>
+                    <td id="total-pct">0%</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <div class="results-box" style="margin-top:20px; padding:15px; border: 1px solid #ccc; text-align:center;">
+            <p>Balance (Calculado vs Objetivo): <span id="balance-diff" style="font-weight:bold">0</span> kcal</p>
+        </div>
+    </div>
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', actualizarCampos);
+
+    // NUEVA FUNCIÓN: Impide escribir negativos
+    function validarPositivo(input) {
+        if (input.value < 0) {
+            input.value = input.value * -1; // Lo convierte a positivo si es negativo
+        }
+        // Opcional: Si quieres que simplemente no deje escribir el signo menos,
+        // el input type="number" con min="0" ya ayuda mucho en navegadores modernos.
+    }
+
+    function actualizarCampos() {
+        const formula = document.getElementById('formula').value;
+        const divSexo = document.getElementById('div-sexo');
+        const divEdad = document.getElementById('div-edad');
+        const divAltura = document.getElementById('div-altura');
+        const divGrasa = document.getElementById('div-grasa');
+
+        if (formula === 'cunningham' || formula === 'mcardle') {
+            divSexo.style.display = 'none';
+            divEdad.style.display = 'none';
+            divAltura.style.display = 'none';
+            divGrasa.style.display = 'block';
+        } else {
+            divSexo.style.display = 'block';
+            divEdad.style.display = 'block';
+            divAltura.style.display = 'block';
+            divGrasa.style.display = 'none';
+        }
+    }
+
+    function calcularTMB() {
+        const formula = document.getElementById('formula').value;
+        // parseFloat mantiene los decimales
+        const peso = parseFloat(document.getElementById('peso').value);
+        const factor = parseFloat(document.getElementById('actividad').value);
+        
+        let tmb = 0;
+
+        if (!peso || peso <= 0) { alert("Por favor ingresa un peso válido."); return; }
+
+        if (formula === 'mifflin' || formula === 'harris') {
+            const sexo = document.getElementById('sexo').value;
+            const edad = parseFloat(document.getElementById('edad').value);
+            const altura = parseFloat(document.getElementById('altura').value);
+
+            if (!edad || !altura) { alert("Faltan datos (edad/altura)."); return; }
+
+            if (formula === 'mifflin') {
+                tmb = (10 * peso) + (6.25 * altura) - (5 * edad);
+                tmb += (sexo === 'hombre' ? 5 : -161);
+            } else {
+                if (sexo === 'hombre') {
+                    tmb = 88.36 + (13.4 * peso) + (4.8 * altura) - (5.7 * edad);
+                } else {
+                    tmb = 447.6 + (9.2 * peso) + (3.1 * altura) - (4.3 * edad);
+                }
+            }
+        } 
+        else if (formula === 'cunningham' || formula === 'mcardle') {
+            const grasa = parseFloat(document.getElementById('grasa').value);
+            
+            // Permitimos 0 de grasa? No es fisiológico, pero validamos que exista dato.
+            if (isNaN(grasa) || grasa < 0) { alert("Ingresa un % de grasa válido."); return; }
+
+            const masaGrasa = peso * (grasa / 100);
+            const masaMagra = peso - masaGrasa;
+
+            if (formula === 'cunningham') {
+                tmb = 500 + (22 * masaMagra);
+            } else {
+                tmb = 370 + (21.6 * masaMagra);
+            }
+        }
+
+        const get = tmb * factor;
+
+        document.getElementById('tmb-val').innerText = Math.round(tmb);
+        document.getElementById('get-val').innerText = Math.round(get);
+        document.getElementById('result-s1').classList.remove('hidden');
+
+        document.getElementById('section-2').classList.remove('hidden');
+        document.getElementById('goal-calories').value = Math.round(get);
+        
+        calcularMacros();
+    }
+
+    function calcularMacros() {
+        const peso = parseFloat(document.getElementById('peso').value);
+        let goal = parseFloat(document.getElementById('goal-calories').value);
+        
+        // Evitamos valores negativos en el cálculo interno
+        if(goal < 0) goal = 0;
+
+        const protGkg = Math.abs(parseFloat(document.getElementById('prot-g-kg').value) || 0);
+        const fatGkg = Math.abs(parseFloat(document.getElementById('fat-g-kg').value) || 0);
+        const carbGkg = Math.abs(parseFloat(document.getElementById('carb-g-kg').value) || 0);
+
+        const protTotal = peso * protGkg;
+        const fatTotal = peso * fatGkg;
+        const carbTotal = peso * carbGkg;
+
+        const protCals = protTotal * 4;
+        const fatCals = fatTotal * 9;
+        const carbCals = carbTotal * 4;
+
+        const totalSum = protCals + fatCals + carbCals;
+
+        // CÁLCULO DE ADECUACIÓN (Base = Objetivo)
+        const baseCalculo = goal > 0 ? goal : totalSum;
+
+        const pPct = baseCalculo > 0 ? (protCals / baseCalculo) * 100 : 0;
+        const fPct = baseCalculo > 0 ? (fatCals / baseCalculo) * 100 : 0;
+        const cPct = baseCalculo > 0 ? (carbCals / baseCalculo) * 100 : 0;
+        
+        const totalAdecuacion = pPct + fPct + cPct;
+
+        // Actualizar UI
+        // toFixed(1) asegura que se vea 1 solo decimal (Ej: 150.5 g)
+        document.getElementById('prot-total').innerText = protTotal.toFixed(1) + ' g';
+        document.getElementById('prot-cals').innerText = Math.round(protCals);
+        document.getElementById('prot-pct').innerText = pPct.toFixed(1) + '%';
+
+        document.getElementById('fat-total').innerText = fatTotal.toFixed(1) + ' g';
+        document.getElementById('fat-cals').innerText = Math.round(fatCals);
+        document.getElementById('fat-pct').innerText = fPct.toFixed(1) + '%';
+
+        document.getElementById('carb-total').innerText = carbTotal.toFixed(1) + ' g';
+        document.getElementById('carb-cals').innerText = Math.round(carbCals);
+        document.getElementById('carb-pct').innerText = cPct.toFixed(1) + '%';
+
+        document.getElementById('total-sum-cals').innerText = Math.round(totalSum);
+        
+        const totalPctElem = document.getElementById('total-pct');
+        totalPctElem.innerText = totalAdecuacion.toFixed(1) + '%';
+
+        // Colores de alerta según adecuación
+        totalPctElem.style.fontWeight = 'bold';
+        if (totalAdecuacion > 105) {
+            totalPctElem.style.color = '#c0392b'; // Rojo
+        } else if (totalAdecuacion < 95) {
+            totalPctElem.style.color = '#d35400'; // Naranja
+        } else {
+            totalPctElem.style.color = '#27ae60'; // Verde
+        }
+
+        const diff = Math.round(totalSum - (goal || 0));
+        const diffEl = document.getElementById('balance-diff');
+        diffEl.innerText = (diff > 0 ? '+' : '') + diff + ' kcal';
+        
+        diffEl.className = '';
+        if (Math.abs(diff) < 50) diffEl.classList.add('diff-neutral'); 
+        else if (diff > 0) diffEl.classList.add('diff-positive');
+        else diffEl.classList.add('diff-negative');
+    }
+</script>
+
+</body>
+</html>
